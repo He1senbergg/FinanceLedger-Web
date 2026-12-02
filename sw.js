@@ -1,6 +1,6 @@
-const CACHE='financeledger-v4';
-const ASSETS=['./','./index.html','./style.css','./app.mjs','./sync-transport.mjs','./core.mjs','./fx.mjs','./projects.mjs','./history.mjs','./finance.mjs','./finance-ui.mjs','./investment-engine.mjs','./investment-ui.mjs','./investment-events.mjs','./data-store.mjs','./tags.mjs','./statistics.mjs','./statistics-ui.mjs','./icon.svg','./manifest.webmanifest'];
-const assetURLs=new Set(ASSETS.map(asset=>new URL(asset,self.location.href).href));
+const CACHE='financeledger-v5';
+const ASSETS=['./','./index.html','./style.css','./app.mjs?v=5','./sync-transport.mjs','./core.mjs','./fx.mjs','./projects.mjs','./history.mjs','./finance.mjs','./finance-ui.mjs','./investment-engine.mjs','./investment-ui.mjs','./investment-events.mjs','./data-store.mjs','./tags.mjs','./statistics.mjs','./statistics-ui.mjs','./icon.svg','./manifest.webmanifest'];
+const assetURLs=new Set(ASSETS.map(asset=>new URL(asset,self.location.href).origin+new URL(asset,self.location.href).pathname));
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(new URL(asset,self.location.href),{cache:'reload'})))).then(()=>self.skipWaiting()));
 });
@@ -10,7 +10,7 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
  const url=new URL(event.request.url);
  if(event.request.method!=='GET'||!assetURLs.has(url.origin+url.pathname))return;
- const cached=()=>caches.open(CACHE).then(cache=>cache.match(url.origin+url.pathname));
+ const cached=()=>caches.open(CACHE).then(cache=>cache.match(url.origin+url.pathname,{ignoreSearch:true}));
  if(self.location.hostname==='he1senbergg.github.io')event.respondWith(cached().then(response=>response||fetch(event.request)));
  else event.respondWith(fetch(event.request).catch(async error=>{
   const response=await cached();
