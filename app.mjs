@@ -355,27 +355,29 @@ async function exportPending(){
  download(JSON.stringify({format:'financeledger-pending-v1',pending:latest.pending,pendingMeta:latest.pendingMeta}),'FinanceLedger-待同步修改.json','application/json');
 }
 async function importPending(file){
- if(!file||!localMode)return;
+ if(!file)return;
+ if(busy)throw Error('请在当前同步完成后再导入');
+ if(!localMode&&!state.remoteSha)throw Error('请先连接 FinanceLedger-Data 并拉取云端账本');
  const transfer=JSON.parse(await file.text());
  const ops=transfer?.pending,meta=transfer?.pendingMeta;
- if(transfer?.format!=='financeledger-pending-v1'||!Array.isArray(ops)||!meta||typeof meta!=='object'||Array.isArray(meta)||Object.keys(meta).some(k=>['__proto__','prototype','constructor'].includes(k)))throw Error('请选择从账本下载的待同步修改文件');
+ if(!['financeledger-pending-v1','lifeledger-pending-v1'].includes(transfer?.format)||!Array.isArray(ops)||!meta||typeof meta!=='object'||Array.isArray(meta)||Object.keys(meta).some(k=>['__proto__','prototype','constructor'].includes(k)))throw Error('请选择从账本下载的待同步修改文件');
  if(ops.some(op=>!op||(op.baseVersion!==null&&typeof op.baseVersion!=='string')))throw Error('待同步修改缺少版本信息');
  validateLedger({schema:1,records:ops.map(op=>op.record)});
- if(!confirm(`导入 ${ops.length} 笔流水修改和 ${Object.keys(meta).length} 项设置，并通过 Windows 服务同步到 GitHub？`))return;
+ if(!confirm(`导入 ${ops.length} 笔流水修改和 ${Object.keys(meta).length} 项设置，到本机待同步队列？`))return;
  await persist(current=>{
   const pending=new Map(current.pending.map(op=>[op.record.id,op]));
   for(const op of ops){
    const existing=pending.get(op.record.id);
-   if(existing&&existing.record.version!==op.record.version)throw Error('Windows 本地账本已有同一笔流水的待同步修改，请先处理');
+   if(existing&&existing.record.version!==op.record.version)throw Error('本机账本已有同一笔流水的待同步修改，请先处理');
    pending.set(op.record.id,op);
   }
   for(const [key,value] of Object.entries(meta)){
-   if(Object.hasOwn(current.pendingMeta,key)&&JSON.stringify(current.pendingMeta[key])!==JSON.stringify(value))throw Error('Windows 本地账本已有相同设置的待同步修改，请先处理');
+   if(Object.hasOwn(current.pendingMeta,key)&&JSON.stringify(current.pendingMeta[key])!==JSON.stringify(value))throw Error('本机账本已有相同设置的待同步修改，请先处理');
   }
   return {...current,pending:[...pending.values()],pendingMeta:{...current.pendingMeta,...meta}};
  });
  render();
- await sync();
+ toast('已导入本机待同步队列。请检查后点击「同步账本」。');
 }
 async function restore(file){if(!file)return;if(busy)throw Error('请等待同步完成后再恢复。');const incoming=validateLedger(JSON.parse(await file.text()));if(!confirm(`从文件恢复 ${incoming.records.length} 笔记录？现有不同版本会进入冲突核对。建议先下载当前 JSON。`))return;await persist(s=>{const base=new Map(s.ledger.records.map(r=>[r.id,r]));let pending=s.pending.slice();for(const r of incoming.records){const current=base.get(r.id);if(current&&JSON.stringify(current)===JSON.stringify(r))continue;if(pending.some(o=>o.record.id===r.id))continue;pending.push({baseVersion:current?r.version:null,record:{...r,version:uid(),updatedAt:new Date().toISOString()}});}return {...s,ledger:s.ledger.records.length?s.ledger:{...incoming,records:[]},pending};});render();toast('恢复文件已载入，等待同步。');scheduleSync();}
 async function start(){
@@ -387,7 +389,7 @@ async function start(){
  for(const id of ['month','monthEnd','currency','kindFilter','accountFilter','tagFilter'])$(id).onchange=()=>{if($('month').value>$('monthEnd').value){if(id==='month')$('monthEnd').value=$('month').value;else $('month').value=$('monthEnd').value;}pageSize=150;bulkSelection.clear();render();};$('search').oninput=()=>{pageSize=150;bulkSelection.clear();render();};$('rows').onclick=e=>{const row=e.target.closest('[data-id]');if(row){if(bulkMode)toggleBulkRow(row.dataset.id);else openEditor(row.dataset.id);}};$('rows').onkeydown=e=>{if(['Enter',' '].includes(e.key)&&e.target.dataset.id){e.preventDefault();if(bulkMode)toggleBulkRow(e.target.dataset.id);else openEditor(e.target.dataset.id);}};$('issues').onclick=e=>{if(e.target.dataset.issueId)openEditor(e.target.dataset.issueId);};$('conflicts').onclick=e=>{if(e.target.dataset.conflict)chooseConflict(e.target.dataset.conflict,e.target.dataset.choice).catch(e=>toast(e.message));};
  $('settingsForm').onsubmit=async e=>{e.preventDefault();if(busy)return;const nextToken=$('token').value.trim();if(!nextToken){toast('请填写 GitHub 访问令牌。');return;}try{authHeaders(nextToken);}catch(err){toast(err.message);return;}token=nextToken;if($('remember').checked){localStorage.setItem('financeledger-token',token);sessionStorage.removeItem('financeledger-token');}else{sessionStorage.setItem('financeledger-token',token);localStorage.removeItem('financeledger-token');}await sync(true);};$('refreshFromGitHub').onclick=()=>refreshFromGitHub();$('rebuildFromGitHub').onclick=()=>rebuildFromGitHub();$('disconnect').onclick=()=>{if(busy)return;token='';localStorage.removeItem('financeledger-token');sessionStorage.removeItem('financeledger-token');$('token').value='';render();toast('已断开 GitHub，本地账本仍保留。');};$('backup').onclick=()=>backup().catch(e=>toast(e.message));$('exportJson').onclick=()=>download(JSON.stringify(currentLedger(),null,2),'账本.json','application/json');$('exportCsv').onclick=()=>download(csv(all()),'流水.csv','text/csv;charset=utf-8');$('restore').onclick=()=>$('restoreFile').click();$('restoreFile').onchange=e=>restore(e.target.files[0]).catch(e=>toast('恢复失败：'+e.message));
  $('exportPending').onclick=()=>exportPending().catch(e=>toast('导出失败：'+e.message));
- $('importPending').hidden=!localMode;
+ $('importPending').hidden=false;
  $('importPending').onclick=()=>$('pendingFile').click();
  $('pendingFile').onchange=e=>{
   const file=e.target.files[0];
