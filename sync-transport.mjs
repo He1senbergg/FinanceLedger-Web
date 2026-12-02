@@ -1,5 +1,5 @@
 // Transport envelopes must never be merged as ledger data.
-export const localBridgeOrigin=location=>['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&location.port==='8765';
+export const localBridgeOrigin=location=>['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&location.port==='8768';
 export function authHeaders(value){const token=String(value||'').trim();if(!token||/[^\x21-\x7e]/.test(token))throw Error('GitHub 令牌含空白或非英文字符，请到同步与备份重新填写有效令牌；本地账本仍保留。');return {Authorization:'Bearer '+token,Accept:'application/vnd.github+json'};}
 export async function readLedgerEnvelope(meta,fetchBlob,decode,validate){
  if(!meta||!/^([a-f0-9]{40})$/.test(meta.sha||''))throw Error('GitHub 未返回有效文件版本，请稍后重试；未修改本地账本。');
