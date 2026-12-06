@@ -24,7 +24,7 @@ export function createFinanceUI(ctx){
   amountNow=a.missing?null:a.total;dateNow=date;lastRecords=records;lastMeta=ledger.meta||{};
   const key=date+'|'+records.map(r=>r.version).join('|');if(key!==baselineKey){baselineKey=key;const b=savingBaseline(records.filter(r=>r.date<=date),date,ledger.meta);
    $('forecastBasis').textContent=b.months.length
-    ? `历史参考 · 最近 ${b.months.length} 个完整月（${b.months[0]} 至 ${b.months.at(-1)}）：月工资收入 ${money(b.salary)}（中位数），月日常开销 ${money(b.routine)}（中位数），年度旅行 / 设备预算 ${money(b.annualBig)}（月均折年）。工资不含其它入账、公积金和年终奖。`
+    ? `历史参考 · 最近 ${b.months.length} 个完整月（${b.months[0]} 至 ${b.months.at(-1)}）：月工资收入 ${money(b.salary)}（中位数），月日常开销 ${money(b.routine)}（中位数），年度旅行 / 设备预算 ${money(b.annualBig)}（月均折年）。`
     : '历史参考：暂无完整月份的账本记录。';
    for(const[id,value]of [['forecastSalary',b.salary],['forecastExpense',b.routine],['forecastBig',b.annualBig]])if(!$(id).dataset.edited)$(id).value=value;
   }if($('milestoneDisclosure').open)renderMilestones();
